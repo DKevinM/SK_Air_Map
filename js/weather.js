@@ -1,3 +1,10 @@
+// Saskatchewan is UTC-6 all year (America/Regina). Open-Meteo is asked for UTC and its "2026-11-24T02:00"
+// strings get a "Z" so new Date() reads them right in any browser (2026-11-24).
+function omUTC(data) {
+  if (data?.hourly?.time) data.hourly.time = data.hourly.time.map(t => /Z$/.test(t) ? t : t + "Z");
+  if (data?.current_weather?.time && !/Z$/.test(data.current_weather.time)) data.current_weather.time += "Z";
+  return data;
+}
 function degToCardinal(deg) {
   const dirs = ["N","NE","E","SE","S","SW","W","NW"];
   const idx = Math.round(((deg % 360) / 45)) % 8;
@@ -11,11 +18,11 @@ window.showCurrentWeather = async function(lat, lng) {
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
     `&current_weather=true` +
     `&hourly=uv_index` +
-    `&timezone=America%2FEdmonton`;
+    `&timezone=GMT`;
 
   try {
     const r = await fetch(url);
-    const data = await r.json();
+    const data = omUTC(await r.json());
 
     const cw = data.current_weather;
     if (!cw) return;
@@ -23,7 +30,7 @@ window.showCurrentWeather = async function(lat, lng) {
     const html = `
       <table class="popup-weather">
         <tr><td><strong>Time</strong></td>
-            <td>${new Date(cw.time).toLocaleString("en-CA", {timeZone: "America/Edmonton"})}</td></tr>
+            <td>${new Date(cw.time).toLocaleString("en-CA", {timeZone: "America/Regina"})}</td></tr>
         <tr><td><strong>Temperature</strong></td>
             <td>${Math.round(cw.temperature)} °C</td></tr>
         <tr><td><strong>Wind</strong></td>
@@ -47,11 +54,11 @@ window.showWeatherForPoint = async function(lat, lng) {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
     `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,uv_index` +
-    `&timezone=America%2FEdmonton`;
+    `&timezone=GMT`;
 
   try {
     const r = await fetch(url);
-    const data = await r.json();
+    const data = omUTC(await r.json());
     updateMiniWeather(data);   // <- call the mini renderer directly
   } catch (e) {
     console.warn("Weather fetch failed:", e);
@@ -81,7 +88,7 @@ function updateMiniWeather(data) {
     const hhmm = t.toLocaleTimeString("en-CA", {
       hour: "2-digit",
       minute: "2-digit",
-      timeZone: "America/Edmonton"
+      timeZone: "America/Regina"
     });
 
     
@@ -137,7 +144,7 @@ window.extractCurrentWeather = function (data) {
   if (i >= data.hourly.time.length) i = data.hourly.time.length - 1;
   
   return {
-    time: now.toLocaleString("en-CA", { timeZone: "America/Edmonton" }),
+    time: now.toLocaleString("en-CA", { timeZone: "America/Regina" }),
     temp: data.hourly.temperature_2m[i],
     rh: data.hourly.relative_humidity_2m[i],
     precip: data.hourly.precipitation[i],
@@ -153,11 +160,11 @@ window.fetchWeather = async function(lat, lng) {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
     `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,uv_index` +
-    `&timezone=America%2FEdmonton`;
+    `&timezone=GMT`;
 
   try {
     const r = await fetch(url);
-    return await r.json();
+    return omUTC(await r.json());
   } catch (e) {
     console.warn("Weather fetch failed:", e);
     return null;
@@ -209,7 +216,7 @@ window.buildPopupWeatherTable = function(data) {
     const hhmm = t.toLocaleTimeString("en-CA", {
       hour: "2-digit",
       minute: "2-digit",
-      timeZone: "America/Edmonton"
+      timeZone: "America/Regina"
     });
 
     const temp = data.hourly.temperature_2m?.[i + j];
