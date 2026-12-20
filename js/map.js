@@ -141,21 +141,15 @@ window.initMap = function(){
   // LOAD AQHI GRID OVERLAYS
   // =====================================================
   
+  // 3-hour forecast layers (sk_forecast_3h_blend, regina_forecast_3h_blend) taken off 2026-12-20: they were built
+  // from data about a day old, so the hour they "forecast" was usually already past. Back on once fed hourly data.
   loadAQHIGrid(
     "https://raw.githubusercontent.com/DKevinM/SK_datapull/main/data/sk_current_blend.geojson",
     window.layers.sk_current
   );
   loadAQHIGrid(
-    "https://raw.githubusercontent.com/DKevinM/SK_datapull/main/data/sk_forecast_3h_blend.geojson",
-    window.layers.sk_forecast
-  );
-  loadAQHIGrid(
     "https://raw.githubusercontent.com/DKevinM/SK_datapull/main/data/regina_current_blend.geojson",
     window.layers.regina_current
-  );
-  loadAQHIGrid(
-    "https://raw.githubusercontent.com/DKevinM/SK_datapull/main/data/regina_forecast_3h_blend.geojson",
-    window.layers.regina_forecast
   );
 
   loadAirshedStations(
