@@ -44,7 +44,8 @@ function val(p, keys) {
   for (const k of keys) if (p[k] !== undefined && p[k] !== null && p[k] !== "") return p[k];
   return null;
 }
-function num(x) { const n = Number(x); return Number.isFinite(n) ? n : null; }
+// A missing reading must stay blank: Number(null) is 0, which would show a dead sensor as "0".
+function num(x) { if (x === null || x === undefined || x === "") return null; const n = Number(x); return Number.isFinite(n) ? n : null; }
 function displayDate(t) {
   const d = new Date(t);
   return isNaN(d) ? "" : d.toLocaleString("en-CA", { timeZone: TZ, hour12: true });
