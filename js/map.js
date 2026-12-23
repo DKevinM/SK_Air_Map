@@ -39,10 +39,29 @@ window.initMap = function(){
   window.layers.weather_lightning.addLayer(L.tileLayer.wms("https://geo.weather.gc.ca/geomet/?lang=en", {layers:"Lightning_2.5km_Density",format:"image/png",transparent:true,opacity:0.85}));
 
   // =====================================================
-  // THUNDERSTORM OUTLOOK (ECCC GEOJSON)
+  // THUNDERSTORM OUTLOOK (ECCC GEOJSON) in summer / WINTER STORM OUTLOOK Oct 15 - Apr 30
   // =====================================================
-  
-  fetch("https://api.weather.gc.ca/collections/thunderstorm_outlook/items?f=json")
+  // 2026-12-23 (Kevin): same as LiveMap - the thunderstorm outlook is empty all winter, so the same checkbox becomes a
+  // Winter Storm Outlook (snow next 24 h, blowing snow, freezing rain from HRDPS) - see js/winter_outlook.js.
+  window.inWinterSeason = window.inWinterSeason || function () {
+    const q = new URLSearchParams(location.search).get("season");
+    if (q === "winter") return true;
+    if (q === "summer") return false;
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Regina", month: "numeric", day: "numeric" }).formatToParts(new Date());
+    const mo = +parts.find(p => p.type === "month").value, dy = +parts.find(p => p.type === "day").value;
+    return mo >= 11 || mo <= 4 || (mo === 10 && dy >= 15);
+  };
+  const winterSeason = window.inWinterSeason();
+  if (winterSeason) {
+    window.SK_TZ = window.SK_TZ || "America/Regina";
+    const s = document.createElement("script");
+    s.src = "js/winter_outlook.js?v=20261223a";
+    s.onload = () => window.loadWinterOutlook && window.loadWinterOutlook(window.layers.weather_thunderstorm, map);
+    s.onerror = () => console.error("Winter outlook script failed to load");
+    document.head.appendChild(s);
+  }
+
+  (winterSeason ? Promise.reject("winter") : fetch("https://api.weather.gc.ca/collections/thunderstorm_outlook/items?f=json"))
     .then(r => r.json())
     .then(data => {
   
@@ -94,6 +113,7 @@ window.initMap = function(){
   
     })
     .catch(err => {
+      if (err === "winter") return;   // winter: the Winter Storm Outlook fills this layer instead
       console.error("Thunderstorm outlook failed:", err);
     });
 
@@ -341,7 +361,7 @@ window.initMap = function(){
     weather_wind_u:"Wind speed (ECCC)",
     wind_anim:"Animated winds + forecast",
     weather_lightning:"Lightning",
-    weather_thunderstorm:"Thunderstorm Outlook"
+    weather_thunderstorm:(window.inWinterSeason && window.inWinterSeason()) ? "Winter Storm Outlook" : "Thunderstorm Outlook"
   
   };
 
