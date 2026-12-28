@@ -201,6 +201,59 @@ window.initMap = function(){
   
   }
   
+  // ---------------------------------------------------------------
+  // Forecast freshness (Kevin 2026-12-28, same as Alberta's LiveMap fix of 2026-12-26).
+  // The 3-hour forecast is not drawn when the job marked it unavailable, when the time it was
+  // for has already passed, or (older files with no valid time) when it is over 3 h old.
+  // A note shows at the bottom of the map while a forecast layer is on.
+  // ---------------------------------------------------------------
+  const skTime = iso => {
+    const d = new Date(iso);
+    if (isNaN(d)) return "unknown";
+    return d.toLocaleString("en-CA", { timeZone: "America/Regina", month: "short", day: "numeric",
+                                       hour: "numeric", minute: "2-digit" }) + " CST";
+  };
+  function forecastProblem(data){
+    if (!data) return "3-hour AQHI forecast could not be loaded.";
+    if (data.unavailable)
+      return `3-hour AQHI forecast unavailable since ${skTime(data.since_utc)}. It can't be made from current ` +
+             `Saskatchewan readings right now, so none is shown. Current readings are not affected.`;
+    if (data.valid_utc && Date.now() > Date.parse(data.valid_utc))
+      return `3-hour AQHI forecast is out of date (it was for ${skTime(data.valid_utc)}), so none is shown. ` +
+             `Current readings are not affected.`;
+    const gen = data.generated_utc || (data.features && data.features[0] && data.features[0].properties.generated_utc);
+    if (!data.valid_utc && gen && Date.now() - Date.parse(gen) > 3 * 3600e3)
+      return `3-hour AQHI forecast is out of date (made ${skTime(gen)}), so none is shown. Current readings are not affected.`;
+    return null;
+  }
+  const fcNote = { text: null, dismissed: false, el: null };
+  function forecastLayerOn(){
+    return map.hasLayer(window.layers.sk_forecast) || map.hasLayer(window.layers.regina_forecast);
+  }
+  function showForecastNote(){
+    if (!fcNote.el) {
+      fcNote.el = L.DomUtil.create("div", "", mapDiv);
+      fcNote.el.id = "sk-forecast-unavailable-note";
+      Object.assign(fcNote.el.style, { position: "absolute", bottom: "28px", left: "50%", transform: "translateX(-50%)",
+        zIndex: 1000, maxWidth: "460px", background: "rgba(255,255,255,0.95)", border: "1px solid #b08900",
+        borderLeft: "5px solid #b08900", borderRadius: "4px", padding: "8px 30px 8px 10px", font: "13px/1.35 sans-serif",
+        boxShadow: "0 1px 4px rgba(0,0,0,0.3)" });
+      L.DomEvent.disableClickPropagation(fcNote.el);
+    }
+    const visible = fcNote.text && !fcNote.dismissed && forecastLayerOn();
+    fcNote.el.style.display = visible ? "block" : "none";
+    if (visible) {
+      fcNote.el.innerHTML = "";
+      const t = document.createElement("span"); t.textContent = fcNote.text; fcNote.el.appendChild(t);
+      const x = document.createElement("button"); x.textContent = "\u00d7"; x.title = "Close";
+      Object.assign(x.style, { position: "absolute", top: "2px", right: "6px", border: "none", background: "none",
+        fontSize: "18px", cursor: "pointer" });
+      x.onclick = () => { fcNote.dismissed = true; showForecastNote(); };
+      fcNote.el.appendChild(x);
+    }
+  }
+  map.on("overlayadd overlayremove", showForecastNote);
+
   function loadAQHIGrid(url, targetLayer){
   
     fetch(url + "?v=" + Date.now())
@@ -210,6 +263,16 @@ window.initMap = function(){
       .then(data => {
   
         console.log("Loaded AQHI grid:", url);
+
+        if (targetLayer === window.layers.sk_forecast || targetLayer === window.layers.regina_forecast) {
+          const why = forecastProblem(data);
+          if (why) {
+            console.warn("AQHI forecast not shown:", why);
+            fcNote.text = why;
+            showForecastNote();
+            return;
+          }
+        }
   
         L.geoJSON(data, {
   
