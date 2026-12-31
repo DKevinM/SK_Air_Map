@@ -106,6 +106,19 @@
 <script src="js/ui.js" defer></script>
 <script src="js/geocode.js" defer></script>
 <script src="js/main.js"></script>
+<!-- PurpleAir drawer (2026-12-31, Kevin: "do the same purpleair drawer for the SK map"): a click on a PurpleAir sensor in
+     Saskatchewan opens the 2026 PM2.5 drawer, compared with the closest provincial station. Shared file from the LiveMap
+     repo (js/pa_drawer.js); data built hourly by /opt/airquality/drafts/paza_station_year/build_pa_year.py --net=sk. -->
+<script>
+  window.PA_DRAWER = {
+    base: "https://status.krmenvironmental.com/livemap/data/station_year/sk/pa/",
+    record: "Saskatchewan provincial station", clock: "Saskatchewan time (CST)",
+    stationNote: "Station readings are the province's hourly data, not validated.",
+    series: name => fetch("https://status.krmenvironmental.com/livemap/data/station_year/sk/pa/st_" + name.replace(/[^A-Za-z0-9]+/g, "_") + ".json")
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(sd => ({ sd }))
+  };
+</script>
+<script src="https://dkevinm.github.io/LiveMap/js/pa_drawer.js?v=20261231c" defer></script>
 
 <!-- AQHI "DNA" driver chart, same as the AB LiveMap pages (WCAS.html/
      ACA.html/index.html) - wired to js/render.js's popupopen handler
